@@ -2,6 +2,7 @@ import asyncio
 from datetime import datetime, timedelta
 import logging
 import os
+import time
 from threading import Thread
 from flask import Flask
 from pymongo import MongoClient
@@ -22,6 +23,7 @@ logging.basicConfig(
     level=logging.INFO,
 )
 logger = logging.getLogger(__name__)
+logging.getLogger("httpx").setLevel(logging.WARNING)
 
 # ---------------------------------------------------------
 # 1. خادم Flask للحفاظ على تشغيل البوت على Render (Keep Alive)
@@ -39,9 +41,22 @@ def run_flask():
   app.run(host="0.0.0.0", port=port)
 
 
+def self_ping():
+  url = os.environ.get("RENDER_EXTERNAL_URL")
+  if not url:
+    return
+  while True:
+    time.sleep(600)
+    try:
+      requests.get(url, timeout=10)
+    except Exception as e:
+      logger.warning(f"Keep-alive ping failed: {e}")
+
+
 def keep_alive():
   t = Thread(target=run_flask, daemon=True)
   t.start()
+  Thread(target=self_ping, daemon=True).start()
 
 
 # ---------------------------------------------------------
@@ -157,8 +172,9 @@ def fetch_prayer_times(city_en):
     return PRAYER_CACHE[cache_key]
 
   try:
-    url = f"https://api.aladhan.com/v1/timingsByCity?city={city_en}&country=Algeria&method=3"
-    response = requests.get(url, timeout=3)
+    url = f"https://api.aladhan.com/v1/timingsByCity?city={city_en}&country=Algeria&method=19"
+    response = requests.get(url, timeout=10)
+    response.raise_for_status()
     data = response.json()
     if data["code"] == 200:
       timings = data["data"]["timings"]
