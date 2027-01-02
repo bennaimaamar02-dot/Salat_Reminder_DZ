@@ -358,6 +358,20 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 # ---------------------------------------------------------
 # 4. حلقة التنبيهات الخلفية (الصلوات + تذكير يوم الجمعة)
 # ---------------------------------------------------------
+async def send_alert(app_bot, chat_id, text):
+  try:
+    await app_bot.bot.send_message(
+        chat_id=chat_id, text=text, parse_mode="Markdown"
+    )
+  except Exception as e:
+    msg = str(e)
+    if "Forbidden" in msg or "deactivated" in msg or "blocked" in msg:
+      users_col.delete_one({"chat_id": chat_id})
+      logger.warning(f"Removed unreachable user {chat_id}: {e}")
+    else:
+      logger.error(f"Failed to send alert to {chat_id}: {e}")
+
+
 async def prayer_alerts_background_loop(app_bot):
   while True:
     try:
@@ -385,9 +399,7 @@ async def prayer_alerts_background_loop(app_bot):
                 "🤲 **تحري ساعة الاستجابة.**\n\n"
                 "جمعة مباركة وطيبة عليكم جميعاً 🤍"
             )
-            await app_bot.bot.send_message(
-                chat_id=chat_id, text=friday_msg, parse_mode="Markdown"
-            )
+            await send_alert(app_bot, chat_id, friday_msg)
 
         # --- ب) تنبيهات أوقات الصلاة ---
         prayer_times = fetch_prayer_times(city_data["en"])
@@ -417,9 +429,7 @@ async def prayer_alerts_background_loop(app_bot):
                 f"باقي **10 دقائق** فقط على أذان صلاة {prayer_name}.\n"
                 f"قم بالاستعداد والوضوء بارك الله فيك 🕌"
             )
-            await app_bot.bot.send_message(
-                chat_id=chat_id, text=alert_msg, parse_mode="Markdown"
-            )
+            await send_alert(app_bot, chat_id, alert_msg)
 
           # 2. التنبيه الفوري لحظة الأذان
           now_alert_key = f"{chat_id}_{today_str}_{prayer_name}_now"
@@ -433,9 +443,7 @@ async def prayer_alerts_background_loop(app_bot):
                 "«اللهم رب هذه الدعوة التامة والصلاة القائمة، آت محمداً"
                 " الوسيلة والفضيلة، وابعثه مقاماً محموداً الذي وعدته»"
             )
-            await app_bot.bot.send_message(
-                chat_id=chat_id, text=alert_msg, parse_mode="Markdown"
-            )
+            await send_alert(app_bot, chat_id, alert_msg)
 
     except Exception as e:
       logger.error(f"Error in background alerts: {e}")
