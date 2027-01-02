@@ -42,11 +42,9 @@ def run_flask():
 
 
 def self_ping():
-  url = os.environ.get("RENDER_EXTERNAL_URL")
-  if not url:
-    return
+  url = os.environ.get("RENDER_EXTERNAL_URL") or "https://salat-reminder-dz.onrender.com/"
   while True:
-    time.sleep(600)
+    time.sleep(300)
     try:
       requests.get(url, timeout=10)
     except Exception as e:
